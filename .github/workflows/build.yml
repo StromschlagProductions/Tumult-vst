@@ -82,7 +82,7 @@ jobs:
         run: cmake -B build -A x64
 
       - name: Bauen
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 2
 
       - name: Gebaute VST3-Version pruefen
         shell: pwsh
@@ -113,7 +113,8 @@ jobs:
         timeout-minutes: 12
         shell: pwsh
         run: |
-          curl.exe -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          curl.exe -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          if ((Get-FileHash pluginval.zip -Algorithm SHA256).Hash.ToLower() -ne "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab") { throw "pluginval checksum mismatch" }
           Expand-Archive pluginval.zip -DestinationPath pluginval
           $logDir = Join-Path (Get-Location) "pluginval-logs"
           New-Item -ItemType Directory -Force $logDir | Out-Null

@@ -10,6 +10,7 @@ namespace tumult
 {
 struct EngineTestAccess
 {
+    static uint64_t rendered (const Engine& e) { return e.renderedVoiceSamples; }
     static std::array<double, 3> murmurHead (const Engine& e, int level, int side)
     {
         const auto& head = e.mp[level][side].a;
@@ -112,6 +113,21 @@ static double highShare (const std::vector<float>& x)   // Anteil der Differenz 
 
 int main()
 {
+    { // Disabled choir updates input/room state without rendering voice samples.
+        tumult::Engine e;e.prepare(48000,7);Params p;p.choirEnabled=false;p.ownDb=-80;p.wallaEnabled=false;
+        float l[256]{},r[256]{};
+        for(int block=0;block<300;++block){std::fill_n(l,256,.1f);std::fill_n(r,256,.1f);NoAllocations guard;e.process(l,r,256,p);}
+        CHECK(tumult::EngineTestAccess::rendered(e)==0);
+        p.choirEnabled=true;
+        for(int block=0;block<300;++block){std::fill_n(l,256,.1f);std::fill_n(r,256,.1f);NoAllocations guard;e.process(l,r,256,p);}
+        CHECK(tumult::EngineTestAccess::rendered(e)>0);
+        p.choirEnabled=false;
+        for(int block=0;block<100;++block)e.process(l,r,256,p);
+        const auto settled=tumult::EngineTestAccess::rendered(e);
+        for(int block=0;block<100;++block)e.process(l,r,256,p);
+        CHECK(tumult::EngineTestAccess::rendered(e)==settled);
+    }
+
     NoDenormals denormals;
 
     // 1) Alle Abtastraten und Groessen: endlich, begrenzt, und unabhaengig von der Blockaufteilung (bit-genau)

@@ -379,7 +379,7 @@ public:
         env = 0.0f; silentRun = 1 << 29; rerollDone = false; snap = true; norm = 0.0f; visRef = 0.0f;
         ownCur = outCur = wetCur = bypassCur = 0.0f; ownInit = false;
         choirCur = vgCur = 1.0f; choirOn = true; choirInit = false;
-        rerolls = 0; visCounter = 0;
+        rerolls = 0; visCounter = 0; renderedVoiceSamples = 0;
         initMurmur();
         for (int i = 0; i < kMaxVoices; ++i) { visLevel[i].store (0.0f); visOn[i].store (0.0f); }
     }
@@ -434,7 +434,7 @@ public:
             const float dry = lerp (in, dryDelayed, choirCur);
             const float side = lerp (sideNow, sideDelayed, choirCur);
             ring[wpos & mask] = in;
-            analysis.push (in, wpos);
+            analysis.push (in, wpos, p.choirEnabled || vgCur > 0.0f);
             ++wpos;
 
             ownCur += aSmooth * (ownTarget - ownCur);
@@ -538,6 +538,7 @@ private:
     void renderChunk (const Params& p)
     {
         const auto& c = sizeCfg (p.size);
+        const bool silentChoir = ! p.choirEnabled && vgCur == 0.0f;
         const float spread = c.spread * (0.1f + 0.9f * p.chaos);
         const float accMax = kAccMaxSec * p.chaos * fs;
         // Neu wuerfeln nur, wenn nichts mehr nachklingt: der spaeteste Nachzuegler braucht Vorlauf + Streuung + Tempo-Drift + Fenster
@@ -601,6 +602,15 @@ private:
             const float tRr = amp > 0.0f ? amp * std::sin (angle) : 0.0f;
 
             if (snap) { q.delay = tD[i]; q.ratio = tR[i]; q.gL = tL; q.gR = tRr; }
+            if (silentChoir)
+            {
+                // Input/analysis rings and room tails keep running. Discard only
+                // inaudible voice-filter history, so old syllables cannot leak back.
+                q.delay = tD[i]; q.ratio = tR[i]; q.gL = tL; q.gR = tRr;
+                q.speechEnv = q.vis = q.hpState = 0;
+                q.lp.clear(); q.pk.clear(); q.oldLp.clear(); q.epoch.reset();
+                continue;
+            }
             // Eine nicht beteiligte Stimme, die schon ganz leise ist, braucht nicht gerechnet zu werden
             if (tL == 0.0f && tRr == 0.0f && q.gL < 1e-7f && q.gR < 1e-7f)
             {
@@ -610,6 +620,7 @@ private:
                 continue;
             }
 
+            renderedVoiceSamples += kChunk;
             const float D0 = q.delay, G0L = q.gL, G0R = q.gR;
             q.delay += aDelay * (tD[i] - q.delay);
             q.ratio += aRatio * (tR[i] - q.ratio);
@@ -697,7 +708,7 @@ private:
         for (const auto& q : v) loudest = std::max (loudest, q.vis);
         visRef = std::max (visRef * 0.99995f, loudest);
         if (publishNow)
-            for (int i = 0; i < kMaxVoices; ++i) publish (i, c, i < c.front, active[i]);
+            for (int i = 0; i < kMaxVoices; ++i) publish (i, c, i < c.front, active[i] && ! silentChoir);
     }
 
     void publish (int i, const SizeCfg& c, bool front, bool on)
@@ -954,6 +965,7 @@ private:
     int chunkPos = 0;
     float env = 0.0f, envRelease = 0.99f, settleRate = 1e-4f;
     int silentRun = 0, rerolls = 0, visCounter = 0;
+    uint64_t renderedVoiceSamples = 0;
     bool rerollDone = false, snap = true, ownInit = false;
     std::atomic<bool> manualReroll { false };
     float bypassCur = 0.0f;

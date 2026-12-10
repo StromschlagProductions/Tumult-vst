@@ -1,5 +1,7 @@
 # TUMULT – Audio Drama Crowd Simulator
 
+Aktuell: **1.6** · [Änderungen und Hinweise](docs/releases/1.6.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dunkel.png">
   <img src="docs/logo-hell.png" alt="Stromschlag Audio" height="64">

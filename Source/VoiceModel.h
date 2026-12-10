@@ -34,7 +34,7 @@ public:
         decPos = decCount = stridePos = hopPos = framePos = frameCount = 0;
         low1 = low2 = high = previousPeriod = 0;
     }
-    void push (float input, uint32_t time)
+    void push (float input, uint32_t time, bool analyse = true)
     {
         if (! std::isfinite (input)) input = 0;
         high += hpA * (input - high);
@@ -50,7 +50,7 @@ public:
         hopPos = 0;
         Frame result;
         result.time = time - (uint32_t) ((width + maxLag) * stride / 2);
-        if (decCount >= width + maxLag + 1)
+        if (analyse && decCount >= width + maxLag + 1)
         {
             float energy = 0;
             for (int i = 0; i < width + maxLag; ++i)
